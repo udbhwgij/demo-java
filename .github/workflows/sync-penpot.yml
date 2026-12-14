@@ -1,0 +1,35 @@
+name: Sync Penpot Images to Aliyun ACR
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install skopeo
+        run: sudo apt-get update && sudo apt-get install -y skopeo
+
+      - name: Sync images with gzip compression (for Docker 20.10)
+        env:
+          REG: ${{ secrets.ALIYUN_REGISTRY }}
+          NS: ${{ secrets.ALIYUN_NAMESPACE }}
+          USER: ${{ secrets.ALIYUN_USERNAME }}
+          PASS: ${{ secrets.ALIYUN_PASSWORD }}
+        run: |
+          sync_image() {
+            SRC=$1
+            DST=$2
+            echo "=== Syncing $SRC -> $REG/$NS/$DST (gzip) ==="
+            skopeo copy --override-os linux --override-arch amd64 \
+              --format v2s2 \
+              --dest-compress --dest-compress-format gzip \
+              --dest-creds "$USER:$PASS" \
+              "docker://$SRC" "docker://$REG/$NS/$DST"
+          }
+
+          sync_image "docker.io/penpotapp/frontend:latest" "penpot-frontend:latest"
+          sync_image "docker.io/penpotapp/backend:latest"  "penpot-backend:latest"
+          sync_image "docker.io/penpotapp/exporter:latest" "penpot-exporter:latest"
+          sync_image "docker.io/library/postgres:15"       "postgres:15"
+          sync_image "docker.io/valkey/valkey:8.1"         "valkey:8.1"
